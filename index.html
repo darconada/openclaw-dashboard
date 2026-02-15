@@ -1163,6 +1163,432 @@ body {
     transform: translateX(50px);
   }
 }
+
+/* ─── Observer (Session Feed) ─── */
+
+#obs-app {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+.obs-sidebar {
+  background: var(--bg-secondary);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.obs-sidebar-header {
+  padding: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.obs-sidebar-controls {
+  padding: 12px 16px;
+  display: flex;
+  gap: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.obs-input {
+  flex: 1;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+  border-radius: 8px;
+  font-size: 13px;
+  outline: none;
+}
+.obs-input:focus { border-color: var(--accent); }
+
+.obs-btn {
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.obs-btn:hover { border-color: var(--accent); }
+
+.obs-btn-small {
+  padding: 4px 8px;
+  font-size: 11px;
+}
+
+.obs-sessions {
+  overflow-y: auto;
+  padding: 8px;
+  flex: 1;
+}
+
+.obs-session {
+  padding: 10px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  cursor: pointer;
+  display: grid;
+  gap: 4px;
+}
+.obs-session:hover { background: var(--bg-tertiary); border-color: var(--border); }
+.obs-session.active { background: rgba(99, 102, 241, 0.08); border-color: rgba(99, 102, 241, 0.3); }
+
+.obs-session-line1 {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.obs-session-label {
+  font-weight: 600;
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-primary);
+}
+
+.obs-badge {
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+.obs-badge.live { color: var(--green); border-color: rgba(16, 185, 129, 0.4); }
+
+.obs-session-line2 {
+  color: var(--text-muted);
+  font-size: 11px;
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+/* ─── Observer main panel ─── */
+
+.obs-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  position: relative;
+}
+
+.obs-topbar {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-secondary);
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.obs-topbar-left { min-width: 0; flex-shrink: 1; }
+
+.obs-selected-title { font-weight: 700; font-size: 14px; color: var(--text-primary); }
+.obs-selected-meta {
+  color: var(--text-muted);
+  font-size: 11px;
+  margin-top: 4px;
+  font-family: 'JetBrains Mono', monospace;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.obs-topbar-right {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-end;
+  flex-shrink: 0;
+}
+
+.obs-status {
+  display: flex;
+  gap: 12px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: var(--text-muted);
+  align-items: center;
+  white-space: nowrap;
+}
+
+.obs-conn { font-weight: 700; }
+.obs-conn.connected { color: var(--green); }
+.obs-conn.disconnected { color: var(--red); }
+
+.obs-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  align-items: center;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.obs-toggles label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.obs-sep { width: 1px; height: 18px; background: var(--border); display: inline-block; margin: 0 2px; }
+
+/* ─── Observer timeline ─── */
+
+.obs-timeline {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+}
+
+.obs-timeline:empty::after {
+  content: 'Select a session to view events';
+  display: block;
+  text-align: center;
+  color: var(--text-muted);
+  opacity: 0.5;
+  margin-top: 30vh;
+  font-size: 14px;
+}
+
+/* ─── Observer event card ─── */
+
+.obs-event {
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  border-radius: 10px;
+  margin-bottom: 8px;
+  overflow: hidden;
+  border-left: 3px solid var(--border);
+}
+
+.obs-event:has(.obs-kind.message) { border-left-color: var(--purple); }
+.obs-event:has(.obs-kind.tool)    { border-left-color: var(--blue); }
+.obs-event:has(.obs-kind.error)   { border-left-color: var(--red); }
+.obs-event:has(.obs-kind.process) { border-left-color: var(--yellow); }
+
+.obs-event-h {
+  padding: 8px 12px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 13px;
+  color: var(--text-muted);
+  min-width: 0;
+}
+
+.obs-kind {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  flex-shrink: 0;
+  line-height: 1.4;
+}
+.obs-kind.message { color: var(--purple); background: rgba(168, 85, 247, 0.1); }
+.obs-kind.tool    { color: var(--blue);   background: rgba(59, 130, 246, 0.1); }
+.obs-kind.error   { color: var(--red);    background: rgba(239, 68, 68, 0.1); }
+.obs-kind.process { color: var(--yellow); background: rgba(245, 158, 11, 0.1); }
+
+.obs-event-preview {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-primary);
+  font-size: 13px;
+  min-width: 0;
+}
+
+.obs-event-h > span:last-child {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: var(--text-muted);
+  opacity: 0.7;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* ─── Observer event content ─── */
+
+.obs-event-content {
+  padding: 10px 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  border-bottom: 1px solid var(--border);
+}
+
+.obs-role-badge {
+  display: inline-block;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  margin-bottom: 6px;
+  margin-right: 6px;
+}
+.obs-role-user      { color: var(--blue);   background: rgba(59, 130, 246, 0.15); }
+.obs-role-assistant  { color: var(--purple); background: rgba(168, 85, 247, 0.15); }
+.obs-role-toolResult { color: var(--cyan);   background: rgba(6, 182, 212, 0.15); }
+
+.obs-content-text {
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--text-primary);
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.obs-content-thinking {
+  color: var(--text-muted);
+  font-style: italic;
+  font-size: 12px;
+}
+
+.obs-content-system {
+  color: var(--text-muted);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+}
+
+.obs-tool-name {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 700;
+  font-size: 12px;
+  color: var(--blue);
+  margin-bottom: 6px;
+}
+
+.obs-tool-input,
+.obs-tool-output {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--text-muted);
+  background: var(--bg-tertiary);
+  padding: 8px;
+  border-radius: 6px;
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+/* ─── Observer event body (collapsible JSON) ─── */
+
+.obs-event-b { padding: 0; }
+.obs-event-b details { margin: 0; }
+
+.obs-event-b summary {
+  padding: 6px 12px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-muted);
+  opacity: 0.6;
+  cursor: pointer;
+  user-select: none;
+  transition: opacity 0.15s;
+}
+.obs-event-b summary:hover { opacity: 1; color: var(--text-primary); }
+
+.obs-event-b pre {
+  padding: 10px 12px;
+  margin: 0;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  max-height: 400px;
+  overflow-y: auto;
+}
+
+/* ─── Observer flash + live marker ─── */
+
+.obs-event.obs-latest {
+  border-color: var(--accent);
+  border-left-color: var(--accent);
+  animation: obs-flash 1s ease-out;
+}
+
+@keyframes obs-flash {
+  0% { box-shadow: 0 0 8px var(--accent-glow); }
+  100% { box-shadow: none; }
+}
+
+.obs-live-marker {
+  text-align: center;
+  padding: 12px 0;
+  color: var(--green);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.obs-live-marker::before,
+.obs-live-marker::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--green);
+  opacity: 0.25;
+}
+
+.obs-live-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--green);
+  margin-right: 6px;
+  animation: obs-pulse-dot 2s ease-in-out infinite;
+  vertical-align: middle;
+}
+
+@keyframes obs-pulse-dot {
+  0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.5); }
+  50% { opacity: 0.6; box-shadow: 0 0 0 4px rgba(16, 185, 129, 0); }
+}
+
+/* ─── Observer scrollbar ─── */
+
+.obs-timeline::-webkit-scrollbar,
+.obs-sessions::-webkit-scrollbar { width: 6px; }
+.obs-timeline::-webkit-scrollbar-track,
+.obs-sessions::-webkit-scrollbar-track { background: transparent; }
+.obs-timeline::-webkit-scrollbar-thumb,
+.obs-sessions::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+.obs-timeline::-webkit-scrollbar-thumb:hover,
+.obs-sessions::-webkit-scrollbar-thumb:hover { background: #3b4a72; }
 </style>
 </head>
 <body>
@@ -1690,34 +2116,46 @@ body {
       </div>
     </div>
 
-    <div class="page" id="feed">
-      <div class="page-header">
-        <h1 class="page-title">Live Feed</h1>
-        <p class="page-subtitle">Real-time agent activity stream — all sessions</p>
-      </div>
-
-      <div class="feed-controls" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
-        <div style="font-size: 13px; color: var(--text-secondary);">
-          <span class="status-indicator"></span> Live
+    <div class="page" id="feed" style="padding:0;overflow:hidden;">
+      <div id="obs-app" style="display:grid;grid-template-columns:320px 1fr;height:calc(100vh - 40px);">
+        <!-- Observer Sidebar -->
+        <div class="obs-sidebar">
+          <div class="obs-sidebar-header">
+            <div style="font-weight:700;font-size:15px;">Sessions</div>
+            <div style="color:var(--text-muted);font-size:11px;">All agents</div>
+          </div>
+          <div class="obs-sidebar-controls">
+            <input type="text" id="obsSearch" class="obs-input" placeholder="Search sessions...">
+            <button id="obsRefresh" class="obs-btn" title="Refresh">&#8635;</button>
+          </div>
+          <div class="obs-sessions" id="obsSessions"></div>
         </div>
-        <select id="feedSessionFilter" onchange="applyFeedFilter()" style="background:var(--bg-secondary);color:var(--text-primary);border:1px solid var(--border);border-radius:6px;padding:4px 8px;font-size:12px;">
-          <option value="all">All Sessions</option>
-        </select>
-        <select id="feedRoleFilter" onchange="applyFeedFilter()" style="background:var(--bg-secondary);color:var(--text-primary);border:1px solid var(--border);border-radius:6px;padding:4px 8px;font-size:12px;">
-          <option value="all">All Roles</option>
-          <option value="user">User</option>
-          <option value="assistant">Assistant</option>
-        </select>
-        <div style="position:relative;flex:1;min-width:200px;max-width:300px;">
-          <input type="text" id="feedSearchInput" placeholder="🔍 Search feed..." style="width:100%;padding:4px 28px 4px 8px;background:var(--bg-secondary);color:var(--text-primary);border:1px solid var(--border);border-radius:6px;font-size:12px;">
-          <button onclick="clearFeedSearch()" style="position:absolute;right:4px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:14px;padding:2px 6px;">✕</button>
+        <!-- Observer Main -->
+        <div class="obs-main">
+          <div class="obs-topbar">
+            <div class="obs-topbar-left">
+              <div class="obs-selected-title" id="obsSelectedTitle">No session selected</div>
+              <div class="obs-selected-meta" id="obsSelectedMeta"></div>
+            </div>
+            <div class="obs-topbar-right">
+              <div class="obs-status">
+                <span class="obs-conn disconnected" id="obsConnState">Disconnected</span>
+                <span id="obsLastEvent">Last event: &mdash;</span>
+                <span id="obsEvCount">Events: 0</span>
+              </div>
+              <div class="obs-toggles">
+                <label><input type="checkbox" class="obs-flt" data-kind="message" checked> message</label>
+                <label><input type="checkbox" class="obs-flt" data-kind="tool" checked> tool</label>
+                <label><input type="checkbox" class="obs-flt" data-kind="process" checked> process</label>
+                <label><input type="checkbox" class="obs-flt" data-kind="error" checked> error</label>
+                <span class="obs-sep"></span>
+                <label><input type="checkbox" id="obsAutoscroll" checked> autoscroll</label>
+              </div>
+            </div>
+          </div>
+          <div class="obs-timeline" id="obsTimeline"></div>
+          <button id="obsJumpLatest" class="obs-btn obs-btn-small" style="display:none;position:absolute;bottom:16px;right:16px;">Jump to latest</button>
         </div>
-        <button class="pause-btn" id="pauseBtn">▶ Start</button>
-        <button onclick="document.getElementById('feedStream').innerHTML=''" style="background:var(--bg-secondary);color:var(--text-secondary);border:1px solid var(--border);border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer;">Clear</button>
-      </div>
-
-      <div class="card">
-        <div class="feed-stream" id="feedStream"><div style="text-align:center;padding:40px;color:var(--text-muted);font-size:14px;">Click <b>▶ Start</b> to begin streaming</div></div>
       </div>
     </div>
 
@@ -1834,8 +2272,6 @@ let sessions = [];
 let costs = {};
 let usage = {};
 let systemStats = {};
-let feedPaused = true;
-let liveEventSource = null;
 let sortBy = 'updated';
 let sortDir = 'desc';
 let selectedSessions = new Set();
@@ -1850,10 +2286,9 @@ document.querySelectorAll('.nav-item').forEach(item => {
     document.getElementById(page).classList.add('active');
     
     if (page === 'feed') {
-      // Don't auto-connect; user clicks Start
-    } else if (liveEventSource) {
-      liveEventSource.close();
-      liveEventSource = null;
+      obsLoadSessions();
+    } else {
+      obsCloseStream();
     }
     
     if (page === 'memory') {
@@ -2804,161 +3239,7 @@ function updateStatusBar() {
   }
 }
 
-const _feedSessions = new Set();
-
-function getSessionColor(name) {
-  const colors = ['#6366f1','#ec4899','#10b981','#f59e0b','#8b5cf6','#06b6d4','#ef4444','#84cc16','#f97316','#14b8a6'];
-  let hash = 0;
-  for (let i = 0; i < name.length; i++) hash = ((hash << 5) - hash + name.charCodeAt(i)) | 0;
-  return colors[Math.abs(hash) % colors.length];
-}
-
-function applyFeedFilter() {
-  const sf = document.getElementById('feedSessionFilter').value;
-  const rf = document.getElementById('feedRoleFilter').value;
-  document.querySelectorAll('.feed-item').forEach(el => {
-    const matchSession = sf === 'all' || el.dataset.session === sf;
-    const matchRole = rf === 'all' || el.dataset.role === rf;
-    let matchSearch = true;
-    if (feedSearchTerm) {
-      const content = el.querySelector('.feed-content');
-      if (content) {
-        const text = content.getAttribute('data-original') || content.textContent;
-        if (!content.getAttribute('data-original')) {
-          content.setAttribute('data-original', text);
-        }
-        matchSearch = text.toLowerCase().includes(feedSearchTerm);
-        if (matchSearch && feedSearchTerm) {
-          content.innerHTML = highlightText(text, feedSearchTerm);
-        } else {
-          content.textContent = text;
-        }
-      }
-    }
-    el.style.display = (matchSession && matchRole && matchSearch) ? '' : 'none';
-  });
-}
-
-function connectLiveFeed() {
-  if (liveEventSource) return;
-  
-  // Populate session filter from known sessions
-  const sel = document.getElementById('feedSessionFilter');
-  if (sel && sessions.length) {
-    const current = sel.value;
-    const opts = ['<option value="all">All Sessions</option>'];
-    const seen = new Set();
-    sessions.forEach(s => {
-      const label = s.label || s.key.split(':').slice(2).join(':') || s.key;
-      if (!seen.has(label)) { seen.add(label); opts.push(`<option value="${label}">${label}</option>`); }
-    });
-    sel.innerHTML = opts.join('');
-    sel.value = current || 'all';
-  }
-
-  liveEventSource = new EventSource('/api/live');
-  
-  liveEventSource.onmessage = (event) => {
-    if (feedPaused) return;
-    
-    try {
-      const data = JSON.parse(event.data);
-      if (data.status === 'connected') {
-        const feed = document.getElementById('feedStream');
-        if (feed.querySelector('[data-placeholder]')) feed.innerHTML = '';
-        return;
-      }
-      
-      const feed = document.getElementById('feedStream');
-      const ph = feed.querySelector('[data-placeholder]');
-      if (ph) ph.remove();
-      const roleClass = data.role || 'assistant';
-      const roleLabel = (data.role || 'assistant').toUpperCase();
-      const sessionName = data.session || 'unknown';
-      const sessionColor = getSessionColor(sessionName);
-      
-      // Add to session filter if new
-      if (!_feedSessions.has(sessionName)) {
-        _feedSessions.add(sessionName);
-        const sel = document.getElementById('feedSessionFilter');
-        if (sel && ![...sel.options].find(o => o.value === sessionName)) {
-          sel.add(new Option(sessionName, sessionName));
-        }
-      }
-      
-      const sf = document.getElementById('feedSessionFilter')?.value || 'all';
-      const rf = document.getElementById('feedRoleFilter')?.value || 'all';
-      const visible = (sf === 'all' || sf === sessionName) && (rf === 'all' || rf === roleClass);
-
-      const time = new Date(data.timestamp).toLocaleTimeString('en', { 
-        hour: '2-digit', 
-        minute: '2-digit', 
-        second: '2-digit' 
-      });
-      
-      const item = document.createElement('div');
-      item.className = `feed-item role-${roleClass}`;
-      item.dataset.session = sessionName;
-      item.dataset.role = roleClass;
-      if (!visible) item.style.display = 'none';
-      item.innerHTML = `
-        <div class="feed-header-line">
-          <div style="display:flex;align-items:center;gap:8px;">
-            <span style="background:${sessionColor};color:#fff;padding:1px 8px;border-radius:10px;font-size:10px;font-weight:600;letter-spacing:0.02em;">${sessionName}</span>
-            <span class="feed-role ${roleClass}">${roleLabel}</span>
-          </div>
-          <span class="feed-time">${time}</span>
-        </div>
-        <div class="feed-content">${(data.content || '').replace(/</g,'&lt;')}</div>
-      `;
-      
-      feed.insertBefore(item, feed.firstChild);
-      
-      const items = feed.querySelectorAll('.feed-item');
-      if (items.length > 200) {
-        items[items.length - 1].remove();
-      }
-      
-      // Check for sub-agent completion notification
-      if (data.session && data.session.toLowerCase().includes('sub') && data.role === 'assistant' && data.content && data.content.toLowerCase().includes('complet')) {
-        sendNotification('Sub-agent Complete', `${data.session} finished a task`);
-      }
-    } catch (e) {
-      console.error('Feed parse error:', e);
-    }
-  };
-  
-  liveEventSource.onerror = () => {
-    console.error('Live feed disconnected');
-    liveEventSource.close();
-    liveEventSource = null;
-    setTimeout(connectLiveFeed, 5000);
-  };
-}
-
-document.getElementById('pauseBtn').addEventListener('click', function() {
-  if (!liveEventSource) {
-    this.textContent = '⏳ Loading...';
-    this.disabled = true;
-    const feed = document.getElementById('feedStream');
-    feed.innerHTML = '<div data-placeholder style="text-align:center;padding:24px;color:var(--text-muted);">Connecting to live stream...</div>';
-    feedPaused = false;
-    connectLiveFeed();
-    setTimeout(() => { this.textContent = '⏸ Pause'; this.disabled = false; }, 1500);
-  } else {
-    feedPaused = !feedPaused;
-    if (feedPaused) {
-      liveEventSource.close();
-      liveEventSource = null;
-      this.textContent = '▶ Start';
-    } else {
-      this.textContent = '⏳ Loading...';
-      this.disabled = true;
-      connectLiveFeed();
-      setTimeout(() => { this.textContent = '⏸ Pause'; this.disabled = false; }, 1500);
-    }
-  }
-});
+// (Old feed JS removed — replaced by observer)
 
 let healthHistory = [];
 
@@ -3180,9 +3461,6 @@ document.addEventListener('keydown', (e) => {
     if (pages[idx]) {
       document.querySelector(`[data-page="${pages[idx]}"]`).click();
     }
-  } else if (e.key === ' ' && document.querySelector('.page.active').id === 'feed') {
-    e.preventDefault();
-    document.getElementById('pauseBtn').click();
   } else if (e.key === 'Escape') {
     closeSessionModal();
     toggleShortcuts(false);
@@ -3257,25 +3535,7 @@ function sendNotification(title, body) {
   }
 }
 
-// Feed search
-let feedSearchTerm = '';
-document.getElementById('feedSearchInput')?.addEventListener('input', (e) => {
-  feedSearchTerm = e.target.value.toLowerCase();
-  applyFeedFilter();
-});
-
-function clearFeedSearch() {
-  document.getElementById('feedSearchInput').value = '';
-  feedSearchTerm = '';
-  applyFeedFilter();
-}
-
-function highlightText(text, term) {
-  if (!term) return text;
-  const idx = text.toLowerCase().indexOf(term);
-  if (idx === -1) return text;
-  return text.substring(0, idx) + '<span class="search-highlight">' + text.substring(idx, idx + term.length) + '</span>' + text.substring(idx + term.length);
-}
+// (Old feed search JS removed — replaced by observer)
 
 // Session comparison
 let compareMode = false;
@@ -3788,6 +4048,541 @@ setTimeout(() => {
   if (costs.perDay) calculateStreak();
   updatePageTitle();
 }, 2000);
+
+// ═══════════════════════════════════════════════════════════════
+// Session Observer (replaces old Live Feed)
+// ═══════════════════════════════════════════════════════════════
+
+const obsState = {
+  sessions: [],
+  selectedId: null,
+  es: null,
+  filters: { message: true, tool: true, process: true, error: true },
+  autoscroll: true,
+  eventCount: 0,
+  totalEventCount: 0,
+  unseenCount: 0,
+  lastLatestEl: null,
+};
+
+const obs$sessions     = document.getElementById('obsSessions');
+const obs$search       = document.getElementById('obsSearch');
+const obs$refresh      = document.getElementById('obsRefresh');
+const obs$timeline     = document.getElementById('obsTimeline');
+const obs$selectedTitle = document.getElementById('obsSelectedTitle');
+const obs$selectedMeta  = document.getElementById('obsSelectedMeta');
+const obs$autoscroll   = document.getElementById('obsAutoscroll');
+const obs$connState    = document.getElementById('obsConnState');
+const obs$lastEvent    = document.getElementById('obsLastEvent');
+const obs$evCount      = document.getElementById('obsEvCount');
+const obs$jumpLatest   = document.getElementById('obsJumpLatest');
+
+// ─── Observer helpers ───
+
+function obsFmtAgo(ms) {
+  const s = Math.round(ms / 1000);
+  if (s < 60) return s + 's ago';
+  const m = Math.round(s / 60);
+  if (m < 60) return m + 'm ago';
+  const h = Math.round(m / 60);
+  return h + 'h ago';
+}
+
+function obsFmtTime(isoOrMs) {
+  try {
+    const d = typeof isoOrMs === 'number' ? new Date(isoOrMs) : new Date(isoOrMs);
+    if (Number.isNaN(d.getTime())) return null;
+    const pad = (n) => String(n).padStart(2, '0');
+    return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+  } catch { return null; }
+}
+
+function obsInferKind(evt) {
+  const raw = (evt.raw || '').toLowerCase();
+  const obj = evt.obj || {};
+  if (obj.error || obj.err || raw.includes('"error"') || raw.includes('exception') || raw.includes('traceback')) return 'error';
+  if (obj.message?.role === 'toolResult') return 'tool';
+  const content = obj.message?.content;
+  if (Array.isArray(content)) {
+    for (const item of content) { if (item?.type === 'toolCall') return 'tool'; }
+  }
+  if (obj.tool || obj.toolName || obj.tool_call || obj.toolCall || raw.includes('"tool"')) return 'tool';
+  if (obj.process || obj.pid || raw.includes('stdout') || raw.includes('stderr')) return 'process';
+  return 'message';
+}
+
+function obsExtractPreview(evt, kind) {
+  const obj = evt.obj || {};
+  const role = obj.message?.role;
+
+  if (kind === 'error') {
+    const msg = obj.error?.message || obj.error || obj.err?.message || obj.err || obj.message;
+    if (typeof msg === 'string') return msg.slice(0, 120);
+    return 'error event';
+  }
+
+  if (kind === 'tool') {
+    if (role === 'toolResult' && obj.message?.toolName) {
+      const toolName = obj.message.toolName;
+      const content = obj.message?.content;
+      let snippet = '';
+      if (Array.isArray(content)) {
+        for (const item of content) {
+          if (item?.type === 'text' && typeof item.text === 'string') { snippet = item.text.slice(0, 80); break; }
+        }
+      }
+      return snippet ? toolName + ': ' + snippet : 'tool result: ' + toolName;
+    }
+    const content = obj.message?.content || obj.content;
+    if (Array.isArray(content)) {
+      for (const item of content) {
+        if (item?.type === 'toolCall' && item.name) return 'tool call: ' + item.name;
+      }
+    }
+    const name = obj.toolName || obj.tool_name || obj.tool?.name || obj.toolCall?.name || obj.tool_call?.name;
+    if (name) return 'tool: ' + name;
+    return 'tool event';
+  }
+
+  if (kind === 'process') {
+    const text = obj.stdout || obj.stderr || obj.output;
+    if (typeof text === 'string') return text.slice(0, 120);
+    return 'process event';
+  }
+
+  const content = obj.message?.content || obj.content;
+  const rolePrefix = role ? '[' + role + '] ' : '';
+  if (typeof content === 'string') return rolePrefix + content.slice(0, 120);
+  if (Array.isArray(content)) {
+    for (const item of content) {
+      if (item?.type === 'text' && typeof item.text === 'string') return rolePrefix + item.text.slice(0, 120);
+    }
+    for (const item of content) {
+      if (item?.type === 'thinking') return rolePrefix + '(thinking)';
+      if (item?.type === 'toolCall' && item.name) return rolePrefix + 'tool call: ' + item.name;
+    }
+  }
+
+  if (obj.type === 'session') return 'session: ' + (obj.id || '');
+  if (obj.type === 'model_change') return 'model: ' + (obj.modelId || obj.provider || '');
+  if (obj.type === 'thinking_level_change') return 'thinking: ' + (obj.thinkingLevel || '');
+  if (obj.type === 'custom' && obj.customType) return obj.customType;
+  if (evt.raw && typeof evt.raw === 'string') return evt.raw.slice(0, 100);
+  const type = obj.type;
+  if (typeof type === 'string' && type !== 'message') return type;
+  return 'event';
+}
+
+function obsRenderReadableContent(evt, kind) {
+  const obj = evt.obj || {};
+  const role = obj.message?.role;
+  const content = obj.message?.content || obj.content;
+
+  if (kind === 'message' && content) {
+    const div = document.createElement('div');
+    div.className = 'obs-event-content';
+    if (role) {
+      const rb = document.createElement('span');
+      rb.className = 'obs-role-badge obs-role-' + role;
+      rb.textContent = role;
+      div.appendChild(rb);
+    }
+    let hasContent = false;
+    const items = Array.isArray(content) ? content : [{ type: 'text', text: String(content) }];
+    for (const item of items) {
+      if (item?.type === 'text' && typeof item.text === 'string') {
+        const p = document.createElement('div');
+        p.className = 'obs-content-text';
+        p.textContent = item.text;
+        div.appendChild(p);
+        hasContent = true;
+      } else if (item?.type === 'thinking') {
+        const p = document.createElement('div');
+        p.className = 'obs-content-thinking';
+        p.textContent = '(thinking)';
+        div.appendChild(p);
+        hasContent = true;
+      }
+    }
+    return hasContent ? div : null;
+  }
+
+  if (kind === 'tool' && content) {
+    const div = document.createElement('div');
+    div.className = 'obs-event-content';
+    const items = Array.isArray(content) ? content : [];
+    for (const item of items) {
+      if (item?.type === 'toolCall' && item.name) {
+        const nameEl = document.createElement('div');
+        nameEl.className = 'obs-tool-name';
+        nameEl.textContent = 'Tool: ' + item.name;
+        div.appendChild(nameEl);
+        if (item.input) {
+          const inputEl = document.createElement('pre');
+          inputEl.className = 'obs-tool-input';
+          const inputStr = typeof item.input === 'string' ? item.input : JSON.stringify(item.input, null, 2);
+          inputEl.textContent = inputStr.length > 500 ? inputStr.slice(0, 500) + '\u2026' : inputStr;
+          div.appendChild(inputEl);
+        }
+        return div;
+      }
+    }
+    if (role === 'toolResult') {
+      const toolName = obj.message?.toolName;
+      if (toolName) {
+        const nameEl = document.createElement('div');
+        nameEl.className = 'obs-tool-name';
+        nameEl.textContent = 'Result: ' + toolName;
+        div.appendChild(nameEl);
+      }
+      for (const item of items) {
+        if (item?.type === 'text' && typeof item.text === 'string') {
+          const p = document.createElement('pre');
+          p.className = 'obs-tool-output';
+          p.textContent = item.text.length > 1000 ? item.text.slice(0, 1000) + '\u2026' : item.text;
+          div.appendChild(p);
+          return div;
+        }
+      }
+    }
+    return div.children.length ? div : null;
+  }
+
+  if (obj.type === 'session') {
+    const div = document.createElement('div');
+    div.className = 'obs-event-content obs-content-system';
+    div.textContent = 'Session started \u00B7 ' + (obj.cwd || '') + ' \u00B7 v' + (obj.version || '?');
+    return div;
+  }
+  if (obj.type === 'model_change') {
+    const div = document.createElement('div');
+    div.className = 'obs-event-content obs-content-system';
+    div.textContent = 'Model: ' + (obj.modelId || '?') + ' (' + (obj.provider || '?') + ')';
+    return div;
+  }
+  return null;
+}
+
+function obsShouldShow(kind) { return !!obsState.filters[kind]; }
+
+function obsSetConnected(yes) {
+  obs$connState.textContent = yes ? 'Connected' : 'Disconnected';
+  obs$connState.className = 'obs-conn ' + (yes ? 'connected' : 'disconnected');
+}
+
+function obsUpdateLastEvent(time) {
+  const t = obsFmtTime(time || Date.now());
+  obs$lastEvent.textContent = 'Last event: ' + (t || '\u2014');
+}
+
+function obsUpdateEvCount() {
+  if (obsState.eventCount === obsState.totalEventCount) {
+    obs$evCount.textContent = 'Events: ' + obsState.eventCount;
+  } else {
+    obs$evCount.textContent = 'Events: ' + obsState.eventCount + '/' + obsState.totalEventCount;
+  }
+}
+
+function obsResetStatusBar() {
+  obsSetConnected(false);
+  obs$lastEvent.textContent = 'Last event: \u2014';
+  obsState.eventCount = 0;
+  obsState.totalEventCount = 0;
+  obsState.unseenCount = 0;
+  obsUpdateEvCount();
+  obs$jumpLatest.style.display = 'none';
+}
+
+// ─── Observer sessions list ───
+
+function obsRenderSessions() {
+  const q = (obs$search.value || '').toLowerCase().trim();
+  obs$sessions.innerHTML = '';
+  const now = Date.now();
+  const list = obsState.sessions.filter(s => {
+    if (!q) return true;
+    return (s.sessionName || '').toLowerCase().includes(q) ||
+           (s.label || '').toLowerCase().includes(q) ||
+           (s.agent || '').toLowerCase().includes(q) ||
+           (s.path || '').toLowerCase().includes(q);
+  });
+
+  for (const s of list) {
+    const div = document.createElement('div');
+    div.className = 'obs-session' + (s.id === obsState.selectedId ? ' active' : '');
+
+    const line1 = document.createElement('div');
+    line1.className = 'obs-session-line1';
+
+    const lbl = document.createElement('div');
+    lbl.className = 'obs-session-label';
+    lbl.textContent = s.sessionName || s.label || s.id;
+
+    const badge = document.createElement('div');
+    badge.className = 'obs-badge' + (s.isActive ? ' live' : '');
+    badge.textContent = s.isActive ? 'LIVE' : 'idle';
+
+    line1.appendChild(lbl);
+    line1.appendChild(badge);
+
+    const line2 = document.createElement('div');
+    line2.className = 'obs-session-line2';
+
+    const left = document.createElement('div');
+    left.textContent = s.agent + (s.sessionName && s.label ? ' \u00B7 ' + s.label : '');
+
+    const right = document.createElement('div');
+    right.textContent = obsFmtAgo(now - s.mtimeMs);
+
+    line2.appendChild(left);
+    line2.appendChild(right);
+
+    div.appendChild(line1);
+    div.appendChild(line2);
+    div.addEventListener('click', () => obsSelectSession(s.id));
+    obs$sessions.appendChild(div);
+  }
+}
+
+// ─── Observer timeline ───
+
+function obsClearTimeline() { obs$timeline.innerHTML = ''; }
+
+function obsMarkLatest(el) {
+  if (obsState.lastLatestEl) obsState.lastLatestEl.classList.remove('obs-latest');
+  el.classList.add('obs-latest');
+  obsState.lastLatestEl = el;
+}
+
+function obsAppendEvent(evt, opts) {
+  const isLive = opts && opts.isLive;
+  const kind = obsInferKind(evt);
+  if (!obsShouldShow(kind)) {
+    obsState.totalEventCount++;
+    return;
+  }
+  obsState.eventCount++;
+  obsState.totalEventCount++;
+  obsUpdateEvCount();
+
+  const ts = evt.obj?.timestamp || evt.obj?.time || evt.obj?.createdAt || evt.obj?.created_at;
+  if (isLive) obsUpdateLastEvent(ts || Date.now());
+
+  const wrapper = document.createElement('div');
+  wrapper.className = 'obs-event';
+
+  const h = document.createElement('div');
+  h.className = 'obs-event-h';
+
+  const kindSpan = document.createElement('span');
+  kindSpan.className = 'obs-kind ' + kind;
+  kindSpan.textContent = kind;
+
+  const preview = document.createElement('span');
+  preview.className = 'obs-event-preview';
+  preview.textContent = obsExtractPreview(evt, kind);
+
+  const timeSpan = document.createElement('span');
+  let timeStr = obsFmtTime(ts);
+  if (!timeStr && isLive) timeStr = obsFmtTime(Date.now());
+  timeSpan.textContent = timeStr || '';
+
+  h.appendChild(kindSpan);
+  h.appendChild(preview);
+  h.appendChild(timeSpan);
+
+  const b = document.createElement('div');
+  b.className = 'obs-event-b';
+
+  const readable = obsRenderReadableContent(evt, kind);
+  if (readable) b.appendChild(readable);
+
+  const details = document.createElement('details');
+  const summary = document.createElement('summary');
+  summary.textContent = 'JSON';
+  const pre = document.createElement('pre');
+  pre.textContent = JSON.stringify(evt.obj, null, 2);
+  details.appendChild(summary);
+  details.appendChild(pre);
+  b.appendChild(details);
+
+  wrapper.appendChild(h);
+  wrapper.appendChild(b);
+
+  if (isLive) {
+    const liveMarker = obs$timeline.querySelector('.obs-live-marker');
+    if (liveMarker) { liveMarker.after(wrapper); } else { obs$timeline.prepend(wrapper); }
+    obsMarkLatest(wrapper);
+  } else {
+    obs$timeline.prepend(wrapper);
+  }
+
+  if (obsState.autoscroll) {
+    obs$timeline.scrollTop = 0;
+  } else if (isLive) {
+    obsState.unseenCount++;
+    obs$jumpLatest.style.display = '';
+    obs$jumpLatest.textContent = 'Jump to latest (' + obsState.unseenCount + ')';
+  }
+}
+
+function obsInsertLiveMarker() {
+  const marker = document.createElement('div');
+  marker.className = 'obs-live-marker';
+  marker.innerHTML = '<span class="obs-live-dot"></span> LIVE';
+  obs$timeline.prepend(marker);
+}
+
+// ─── Observer data loading ───
+
+async function obsLoadSessions() {
+  try {
+    const r = await fetch('/api/observer/sessions');
+    const j = await r.json();
+    obsState.sessions = j.sessions || [];
+    obsRenderSessions();
+
+    if (obsState.selectedId && !obsState.sessions.find(s => s.id === obsState.selectedId)) {
+      obsState.selectedId = null;
+      obsCloseStream();
+      obsClearTimeline();
+      obsResetStatusBar();
+      obs$selectedTitle.textContent = 'No session selected';
+      obs$selectedMeta.textContent = '';
+    }
+  } catch (e) {
+    console.error('Observer: failed to load sessions', e);
+  }
+}
+
+function obsCloseStream() {
+  if (obsState.es) {
+    obsState.es.close();
+    obsState.es = null;
+  }
+}
+
+async function obsSelectSession(id) {
+  if (obsState.selectedId === id) return;
+
+  obsState.selectedId = id;
+  obsState.lastLatestEl = null;
+  obsRenderSessions();
+  obsCloseStream();
+  obsClearTimeline();
+  obsResetStatusBar();
+
+  const sess = obsState.sessions.find(s => s.id === id);
+  obs$selectedTitle.textContent = sess ? (sess.sessionName || sess.label || id) : id;
+  obs$selectedMeta.textContent = sess ? (sess.agent + (sess.sessionName && sess.label ? '  |  ' + sess.label : '') + '  |  ' + sess.path) : '';
+
+  try {
+    const r = await fetch('/api/observer/sessions/' + id + '/tail?lines=200');
+    const j = await r.json();
+    for (const e of (j.events || [])) obsAppendEvent(e, { isLive: false });
+  } catch (e) {
+    console.error('Observer: failed to fetch tail', e);
+  }
+
+  obsInsertLiveMarker();
+
+  const es = new EventSource('/api/observer/sessions/' + id + '/stream');
+  obsState.es = es;
+
+  es.addEventListener('open', () => { obsSetConnected(true); });
+  es.addEventListener('init', () => { /* already tailed; ignore */ });
+
+  es.addEventListener('data', (ev) => {
+    try {
+      const data = JSON.parse(ev.data);
+      obsAppendEvent(data, { isLive: true });
+    } catch {}
+  });
+
+  es.addEventListener('keepalive', (ev) => {
+    try {
+      const data = JSON.parse(ev.data);
+      obsUpdateLastEvent(data.ts);
+    } catch {}
+  });
+
+  es.addEventListener('rotate', () => {
+    const marker = document.createElement('div');
+    marker.className = 'obs-live-marker';
+    marker.textContent = 'FILE ROTATED';
+    const lm = obs$timeline.querySelector('.obs-live-marker');
+    if (lm) { lm.after(marker); } else { obs$timeline.prepend(marker); }
+  });
+
+  es.addEventListener('error', () => {
+    if (es.readyState === EventSource.CLOSED) {
+      obsSetConnected(false);
+    } else {
+      obs$connState.textContent = 'Reconnecting\u2026';
+      obs$connState.className = 'obs-conn disconnected';
+    }
+  });
+}
+
+// ─── Observer controls ───
+
+obs$refresh.addEventListener('click', () => obsLoadSessions());
+obs$search.addEventListener('input', () => obsRenderSessions());
+
+obs$autoscroll.addEventListener('change', () => {
+  obsState.autoscroll = obs$autoscroll.checked;
+  if (obsState.autoscroll) {
+    obsState.unseenCount = 0;
+    obs$jumpLatest.style.display = 'none';
+    obs$timeline.scrollTop = 0;
+  }
+});
+
+obs$jumpLatest.addEventListener('click', () => {
+  obs$timeline.scrollTop = 0;
+  obsState.unseenCount = 0;
+  obs$jumpLatest.style.display = 'none';
+});
+
+document.querySelectorAll('.obs-flt').forEach(cb => {
+  cb.addEventListener('change', () => {
+    const k = cb.getAttribute('data-kind');
+    obsState.filters[k] = cb.checked;
+    if (obsState.selectedId) {
+      const id = obsState.selectedId;
+      obsCloseStream();
+      obsClearTimeline();
+      obsState.selectedId = null;
+      obsSelectSession(id);
+    }
+  });
+});
+
+// ─── Observer init + polling ───
+let obsPollingInterval = null;
+// Only start if feed tab is active on load (unlikely but safe)
+if (document.getElementById('feed')?.classList.contains('active')) {
+  obsLoadSessions();
+  obsPollingInterval = setInterval(obsLoadSessions, 2000);
+}
+
+// Hook into nav: start/stop polling on tab change
+(function() {
+  const origNavItems = document.querySelectorAll('.nav-item');
+  origNavItems.forEach(item => {
+    item.addEventListener('click', () => {
+      const page = item.dataset.page;
+      if (page === 'feed') {
+        if (!obsPollingInterval) {
+          obsLoadSessions();
+          obsPollingInterval = setInterval(obsLoadSessions, 2000);
+        }
+      } else {
+        if (obsPollingInterval) { clearInterval(obsPollingInterval); obsPollingInterval = null; }
+      }
+    });
+  });
+})();
 </script>
 </body>
 </html>

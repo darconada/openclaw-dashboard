@@ -2,12 +2,15 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const crypto = require('crypto');
 const { exec } = require('child_process');
 
 // Configuration via environment variables
 const PORT = parseInt(process.env.DASHBOARD_PORT || '7000');
-const OPENCLAW_DIR = process.env.OPENCLAW_DIR || path.join(os.homedir(), '.openclaw');
-const WORKSPACE_DIR = process.env.WORKSPACE_DIR || process.env.OPENCLAW_WORKSPACE || process.cwd();
+const DASHBOARD_HOST = process.env.DASHBOARD_HOST || '127.0.0.1';
+const DASHBOARD_TOKEN = process.env.DASHBOARD_TOKEN || '';
+const OPENCLAW_DIR = process.env.OPENCLAW_DIR || path.join(os.homedir(), '.clawdbot');
+const WORKSPACE_DIR = process.env.WORKSPACE_DIR || process.env.OPENCLAW_WORKSPACE || path.join(os.homedir(), 'clawd');
 const AGENT_ID = process.env.OPENCLAW_AGENT || 'main';
 const sessDir = path.join(OPENCLAW_DIR, 'agents', AGENT_ID, 'sessions');
 const cronFile = path.join(OPENCLAW_DIR, 'cron', 'jobs.json');
@@ -115,6 +118,9 @@ function getSessionCost(sessionId) {
           try {
             const d = JSON.parse(line);
             if (d.type !== 'message') continue;
+            const model = d.message?.model || '';
+            const isClaude = model.includes('claude') || model.includes('opus') || model.includes('sonnet') || model.includes('haiku');
+            if (!isClaude) continue;
             const c = d.message?.usage?.cost?.total || 0;
             if (c > 0) total += c;
           } catch {}
@@ -172,6 +178,9 @@ function getCostData() {
           if (c <= 0) continue;
           const model = msg.model || 'unknown';
           if (model.includes('delivery-mirror')) continue;
+          // Only count cost for Claude models; Gemini/GPT are flat-rate
+          const isClaude = model.includes('claude') || model.includes('opus') || model.includes('sonnet') || model.includes('haiku');
+          if (!isClaude) continue;
           const ts = d.timestamp || '';
           const day = ts.substring(0, 10);
           perModel[model] = (perModel[model] || 0) + c;
@@ -289,26 +298,34 @@ function getUsageWindows() {
           const ts = d.timestamp ? new Date(d.timestamp).getTime() : 0;
           if (!ts) continue;
           const model = msg.model || 'unknown';
-          const inTok = (msg.usage.input || 0) + (msg.usage.cacheRead || 0) + (msg.usage.cacheWrite || 0);
+          const isClaude = model.includes('claude') || model.includes('opus') || model.includes('sonnet') || model.includes('haiku');
+          const inTok = msg.usage.input || 0;
           const outTok = msg.usage.output || 0;
-          const cost = msg.usage.cost ? msg.usage.cost.total || 0 : 0;
+          const cacheReadTok = msg.usage.cacheRead || 0;
+          const cacheWriteTok = msg.usage.cacheWrite || 0;
+          // Only count cost for Claude models; Gemini/GPT are flat-rate
+          const cost = isClaude ? (msg.usage.cost ? msg.usage.cost.total || 0 : 0) : 0;
 
           if (now - ts < fiveHoursMs) {
-            if (!perModel5h[model]) perModel5h[model] = { input: 0, output: 0, cost: 0, calls: 0 };
+            if (!perModel5h[model]) perModel5h[model] = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0, calls: 0 };
             perModel5h[model].input += inTok;
             perModel5h[model].output += outTok;
+            perModel5h[model].cacheRead += cacheReadTok;
+            perModel5h[model].cacheWrite += cacheWriteTok;
             perModel5h[model].cost += cost;
             perModel5h[model].calls++;
           }
           if (now - ts < oneWeekMs) {
-            if (!perModelWeek[model]) perModelWeek[model] = { input: 0, output: 0, cost: 0, calls: 0 };
+            if (!perModelWeek[model]) perModelWeek[model] = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0, calls: 0 };
             perModelWeek[model].input += inTok;
             perModelWeek[model].output += outTok;
+            perModelWeek[model].cacheRead += cacheReadTok;
+            perModelWeek[model].cacheWrite += cacheWriteTok;
             perModelWeek[model].cost += cost;
             perModelWeek[model].calls++;
           }
           if (now - ts < fiveHoursMs) {
-            recentMessages.push({ ts, model, input: inTok, output: outTok, cost });
+            recentMessages.push({ ts, model, input: inTok, output: outTok, cacheRead: cacheReadTok, cost });
           }
         } catch {}
       }
@@ -346,19 +363,30 @@ function getUsageWindows() {
 
     const perModelCost5h = {};
     for (const [model, data] of Object.entries(perModel5h)) {
+      const isClaude = model.includes('claude') || model.includes('opus') || model.includes('sonnet') || model.includes('haiku');
       const isOpus = model.includes('opus');
       const isSonnet = model.includes('sonnet');
-      let inputPrice = 0, outputPrice = 0, cachePrice = 0;
-      if (isOpus) { inputPrice = 15; outputPrice = 75; cachePrice = 1.875; }
-      else if (isSonnet) { inputPrice = 3; outputPrice = 15; cachePrice = 0.375; }
+      const isHaiku = model.includes('haiku');
+      let inputPrice = 0, outputPrice = 0, cacheReadPrice = 0, cacheWritePrice = 0;
+      if (isOpus) { inputPrice = 15; outputPrice = 75; cacheReadPrice = 1.875; cacheWritePrice = 18.75; }
+      else if (isSonnet) { inputPrice = 3; outputPrice = 15; cacheReadPrice = 0.375; cacheWritePrice = 3.75; }
+      else if (isHaiku) { inputPrice = 0.80; outputPrice = 4; cacheReadPrice = 0.08; cacheWritePrice = 1; }
+      // Non-Claude models (Gemini, GPT): flat-rate, no cost
       perModelCost5h[model] = {
         inputCost: (data.input || 0) / 1000000 * inputPrice,
         outputCost: (data.output || 0) / 1000000 * outputPrice,
-        totalCost: data.cost || 0
+        cacheReadCost: (data.cacheRead || 0) / 1000000 * cacheReadPrice,
+        cacheWriteCost: (data.cacheWrite || 0) / 1000000 * cacheWritePrice,
+        totalCost: data.cost || 0,
+        isFlatRate: !isClaude
       };
     }
 
-    const totalCost5h = Object.values(perModel5h).reduce((s, m) => s + (m.cost || 0), 0);
+    // Only sum Claude costs (non-Claude is flat-rate, no incremental cost)
+    const totalCost5h = Object.entries(perModel5h).reduce((s, [model, m]) => {
+      const isClaude = model.includes('claude') || model.includes('opus') || model.includes('sonnet') || model.includes('haiku');
+      return s + (isClaude ? (m.cost || 0) : 0);
+    }, 0);
     const totalCalls5h = Object.values(perModel5h).reduce((s, m) => s + (m.calls || 0), 0);
     const costLimit = 35.0;
     const messageLimit = 1000;
@@ -678,10 +706,17 @@ function getServicesStatus() {
   const { execSync } = require('child_process');
   const services = ['openclaw', 'agent-dashboard', 'tailscaled'];
   return services.map(name => {
+    // First try systemd
     try {
       const status = execSync(`systemctl is-active ${name} 2>/dev/null`, { encoding: 'utf8', timeout: 3000 }).trim();
-      return { name, active: status === 'active' };
-    } catch { return { name, active: false }; }
+      if (status === 'active') return { name, active: true };
+    } catch {}
+    // Fallback: detect running process by name
+    try {
+      const pgrep = execSync(`pgrep -f "${name}" 2>/dev/null`, { encoding: 'utf8', timeout: 3000 }).trim();
+      if (pgrep) return { name, active: true };
+    } catch {}
+    return { name, active: false };
   });
 }
 
@@ -734,11 +769,15 @@ function getTodayTokens() {
           if (!msg || !msg.usage) continue;
           const model = (msg.model || 'unknown').split('/').pop();
           if (model === 'delivery-mirror') continue;
-          const inTok = (msg.usage.input || 0) + (msg.usage.cacheRead || 0) + (msg.usage.cacheWrite || 0);
+          const inTok = msg.usage.input || 0;
           const outTok = msg.usage.output || 0;
-          if (!perModel[model]) perModel[model] = { input: 0, output: 0 };
+          const cacheRead = msg.usage.cacheRead || 0;
+          const cacheWrite = msg.usage.cacheWrite || 0;
+          if (!perModel[model]) perModel[model] = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
           perModel[model].input += inTok;
           perModel[model].output += outTok;
+          perModel[model].cacheRead += cacheRead;
+          perModel[model].cacheWrite += cacheWrite;
           totalInput += inTok;
           totalOutput += outTok;
         } catch {}
@@ -827,7 +866,163 @@ function saveHealthSnapshot() {
 setInterval(saveHealthSnapshot, 5 * 60 * 1000);
 saveHealthSnapshot(); // Initial snapshot
 
+// ----------------------- Observer utilities -----------------------
+const OBS_AGENTS_ROOT = path.join(OPENCLAW_DIR, 'agents');
+const OBS_ACTIVE_WINDOW_MS = 30_000;
+
+function sha1(s) {
+  return crypto.createHash('sha1').update(s).digest('hex');
+}
+
+function safeJsonParse(line) {
+  try { return { ok: true, value: JSON.parse(line) }; }
+  catch { return { ok: false }; }
+}
+
+function readLastLinesSync(filePath, linesWanted) {
+  const maxSmall = 10 * 1024 * 1024;
+  const bigTail = 512 * 1024;
+  let text, truncated = false;
+  try {
+    const st = fs.statSync(filePath);
+    if (st.size <= maxSmall) {
+      text = fs.readFileSync(filePath, 'utf8');
+    } else {
+      const fd = fs.openSync(filePath, 'r');
+      const start = Math.max(0, st.size - bigTail);
+      const len = st.size - start;
+      const buf = Buffer.alloc(len);
+      fs.readSync(fd, buf, 0, len, start);
+      fs.closeSync(fd);
+      text = buf.toString('utf8');
+      truncated = true;
+    }
+  } catch { return { lines: [], truncated: false }; }
+  const all = text.split(/\r?\n/).filter(l => l.length > 0);
+  return { lines: all.slice(-linesWanted), truncated };
+}
+
+function listAllJsonlFiles() {
+  const out = [];
+  let agents;
+  try { agents = fs.readdirSync(OBS_AGENTS_ROOT, { withFileTypes: true }); }
+  catch { return out; }
+  for (const ent of agents) {
+    if (!ent.isDirectory()) continue;
+    const agent = ent.name;
+    const sSessDir = path.join(OBS_AGENTS_ROOT, agent, 'sessions');
+    let files;
+    try { files = fs.readdirSync(sSessDir, { withFileTypes: true }); }
+    catch { continue; }
+    for (const f of files) {
+      if (!f.isFile() || !f.name.endsWith('.jsonl')) continue;
+      out.push({ agent, filePath: path.join(sSessDir, f.name), fileName: f.name });
+    }
+  }
+  return out;
+}
+
+function buildSessionNameMapSync() {
+  const map = new Map();
+  let agents;
+  try { agents = fs.readdirSync(OBS_AGENTS_ROOT, { withFileTypes: true }); }
+  catch { return map; }
+  for (const ent of agents) {
+    if (!ent.isDirectory()) continue;
+    const agent = ent.name;
+    const indexPath = path.join(OBS_AGENTS_ROOT, agent, 'sessions', 'sessions.json');
+    try {
+      const data = JSON.parse(fs.readFileSync(indexPath, 'utf8'));
+      for (const [key, val] of Object.entries(data)) {
+        if (!val?.sessionId) continue;
+        const parts = key.split(':');
+        if (parts.includes('run')) continue;
+        let name = parts.length >= 3 ? parts.slice(2).join(':') : parts[parts.length - 1];
+        if (/^[0-9a-f]{8}-/.test(name)) name = `cron:${name.slice(0, 8)}`;
+        map.set(val.sessionId, { name, agent });
+      }
+    } catch {}
+  }
+  return map;
+}
+
+/** @type {Map<string, any>} */
+let obsSessionsById = new Map();
+
+function refreshObserverIndex() {
+  try {
+    const files = listAllJsonlFiles();
+    const nameMap = buildSessionNameMapSync();
+    const now = Date.now();
+    const next = new Map();
+
+    for (const f of files) {
+      let st;
+      try { st = fs.statSync(f.filePath); } catch { continue; }
+      const id = sha1(f.filePath);
+      const mtimeMs = st.mtimeMs;
+      const size = st.size;
+      const isActive = (now - mtimeMs) <= OBS_ACTIVE_WINDOW_MS;
+
+      const fileUuid = f.fileName.replace('.jsonl', '');
+      const nameEntry = nameMap.get(fileUuid);
+      const sessionName = nameEntry?.name || null;
+
+      // Reuse existing label if file hasn't changed
+      const prev = obsSessionsById.get(id);
+      let label = prev?.label;
+      if (!label || label === f.fileName || (prev?.mtimeMs !== mtimeMs && isActive)) {
+        // Best-effort label from last 200 lines (sync)
+        try {
+          const { lines } = readLastLinesSync(f.filePath, 200);
+          label = null;
+          for (let i = lines.length - 1; i >= 0; i--) {
+            const p = safeJsonParse(lines[i]);
+            if (!p.ok) continue;
+            const obj = p.value;
+            const raw = lines[i];
+            const candidates = [
+              obj?.label, obj?.session?.label, obj?.meta?.label,
+              obj?.conversation_label, obj?.conversation?.label
+            ].filter(v => typeof v === 'string' && v.trim());
+            if (candidates.length) { label = candidates[0]; break; }
+            if (obj?.type === 'message' && Array.isArray(obj?.message?.content)) {
+              for (const item of obj.message.content) {
+                if (item?.type === 'text' && typeof item.text === 'string') {
+                  const m1 = item.text.match(/"conversation_label"\s*:\s*"([^"]{1,120})"/);
+                  if (m1) { label = m1[1]; break; }
+                  const m2 = item.text.match(/"conversationLabel"\s*:\s*"([^"]{1,120})"/);
+                  if (m2) { label = m2[1]; break; }
+                }
+              }
+              if (label) break;
+            }
+            const m = raw.match(/"label"\s*:\s*"([^"]{1,120})"/);
+            if (m) { label = m[1]; break; }
+          }
+          if (!label) label = f.fileName;
+        } catch { label = f.fileName; }
+      }
+
+      next.set(id, { id, label, sessionName, path: f.filePath, agent: f.agent, mtimeMs, size, isActive });
+    }
+    obsSessionsById = next;
+  } catch {}
+}
+
+setInterval(refreshObserverIndex, 2000);
+refreshObserverIndex();
+
 const server = http.createServer((req, res) => {
+  // Token auth guard for dangerous endpoints (action/*, logs)
+  if (DASHBOARD_TOKEN && (req.url.startsWith('/api/action/') || req.url.startsWith('/api/logs'))) {
+    const tok = req.headers['x-dashboard-token'] || new URL(req.url, 'http://localhost').searchParams.get('token');
+    if (tok !== DASHBOARD_TOKEN) {
+      res.writeHead(403, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'Forbidden: invalid or missing token' }));
+      return;
+    }
+  }
   if (req.url === '/api/sessions') {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
     res.end(JSON.stringify(getSessionsJson()));
@@ -1274,6 +1469,143 @@ const server = http.createServer((req, res) => {
     
     return;
   }
+  // ----------------------- Observer API endpoints -----------------------
+  if (req.url === '/api/observer/sessions') {
+    const list = Array.from(obsSessionsById.values())
+      .sort((a, b) => (b.mtimeMs ?? 0) - (a.mtimeMs ?? 0));
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
+    res.end(JSON.stringify({ sessions: list, refreshedAt: Date.now() }));
+    return;
+  }
+  const obsTailMatch = req.url.match(/^\/api\/observer\/sessions\/([a-f0-9]+)\/tail/);
+  if (obsTailMatch) {
+    const id = obsTailMatch[1];
+    const sess = obsSessionsById.get(id);
+    if (!sess) {
+      res.writeHead(404, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
+      res.end(JSON.stringify({ error: 'unknown session id' }));
+      return;
+    }
+    try {
+      const params = new URL(req.url, 'http://localhost').searchParams;
+      const linesN = Math.max(1, Math.min(5000, parseInt(params.get('lines') || '200', 10) || 200));
+      const { lines, truncated } = readLastLinesSync(sess.path, linesN);
+      const events = [];
+      for (const raw of lines) {
+        const parsed = safeJsonParse(raw);
+        if (!parsed.ok) continue;
+        events.push({ obj: parsed.value, raw });
+      }
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
+      res.end(JSON.stringify({ events, truncated }));
+    } catch (e) {
+      res.writeHead(500, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
+      res.end(JSON.stringify({ error: String(e?.message ?? e) }));
+    }
+    return;
+  }
+  const obsStreamMatch = req.url.match(/^\/api\/observer\/sessions\/([a-f0-9]+)\/stream/);
+  if (obsStreamMatch) {
+    const id = obsStreamMatch[1];
+    const sess = obsSessionsById.get(id);
+    if (!sess) {
+      res.writeHead(404, { 'Content-Type': 'text/plain' });
+      res.end('unknown session id');
+      return;
+    }
+    res.writeHead(200, {
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-cache',
+      'Connection': 'keep-alive',
+      'Access-Control-Allow-Origin': '*'
+    });
+
+    let closed = false;
+    let sseId = 0;
+
+    function obsSse(event, dataObj, withId) {
+      if (closed) return;
+      if (withId) res.write(`id: ${++sseId}\n`);
+      if (event) res.write(`event: ${event}\n`);
+      res.write(`data: ${JSON.stringify(dataObj)}\n\n`);
+    }
+
+    // Send init event with last 50 lines
+    try {
+      const { lines, truncated } = readLastLinesSync(sess.path, 50);
+      const initEvents = [];
+      for (const raw of lines) {
+        const parsed = safeJsonParse(raw);
+        if (parsed.ok) initEvents.push({ obj: parsed.value, raw });
+      }
+      obsSse('init', { truncated, events: initEvents }, true);
+    } catch (e) {
+      obsSse('error', { message: String(e?.message ?? e) }, false);
+    }
+
+    // Initialize offset to EOF
+    let offset = 0;
+    let lastSize = 0;
+    let lineBuffer = '';
+    try {
+      const st = fs.statSync(sess.path);
+      lastSize = st.size;
+      offset = st.size;
+    } catch {}
+
+    // Keepalive every 15s
+    const pingTimer = setInterval(() => {
+      obsSse('keepalive', { ts: Date.now() }, false);
+    }, 15000);
+
+    // Poll for new bytes every 500ms
+    let pollTimer = null;
+    function obsTick() {
+      if (closed) return;
+      try {
+        const st = fs.statSync(sess.path);
+        const size = st.size;
+        if (size < lastSize) {
+          obsSse('rotate', { ts: Date.now(), previousSize: lastSize, newSize: size, reason: 'size_shrunk' }, true);
+          offset = 0;
+          lineBuffer = '';
+        }
+        lastSize = size;
+
+        if (size > offset) {
+          const fd = fs.openSync(sess.path, 'r');
+          try {
+            const toRead = size - offset;
+            const buf = Buffer.alloc(toRead);
+            fs.readSync(fd, buf, 0, toRead, offset);
+            offset = size;
+            const chunk = lineBuffer + buf.toString('utf8');
+            const parts = chunk.split(/\r?\n/);
+            lineBuffer = parts.pop() || '';
+            for (const raw of parts) {
+              if (!raw) continue;
+              const parsed = safeJsonParse(raw);
+              if (!parsed.ok) continue;
+              obsSse('data', { obj: parsed.value, raw }, true);
+            }
+          } finally {
+            fs.closeSync(fd);
+          }
+        }
+      } catch (e) {
+        obsSse('error', { message: String(e?.message ?? e) }, false);
+      }
+      pollTimer = setTimeout(obsTick, 500);
+    }
+    obsTick();
+
+    req.on('close', () => {
+      closed = true;
+      clearInterval(pingTimer);
+      if (pollTimer) clearTimeout(pollTimer);
+    });
+    return;
+  }
   try {
     const html = fs.readFileSync(htmlPath, 'utf8');
     res.writeHead(200, { 'Content-Type': 'text/html' });
@@ -1284,7 +1616,7 @@ const server = http.createServer((req, res) => {
   }
 });
 
-server.listen(PORT, '0.0.0.0', () => {
-  console.log('Dashboard: http://0.0.0.0:' + PORT);
+server.listen(PORT, DASHBOARD_HOST, () => {
+  console.log(`Dashboard: http://${DASHBOARD_HOST}:${PORT}`);
   // Usage scrape on-demand only (triggered via API)
 });
